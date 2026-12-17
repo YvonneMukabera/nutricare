@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 490">
+<circle cx="494" cy="158" r="105" fill="#ffda85"/>
+<path d="M0 150Q95 100 240 185T530 186T720 147V490H0" fill="#8dd3bb"/>
+<path d="M0 265Q110 241 310 165T720 236V490H0" fill="#5fbaa6"/>
+<path d="M0 185Q175 167 400 285L720 358V490H0" fill="#248f80"/>
+<path d="M0 422Q402 210 720 213V490H0" fill="#b7df90"/>
+<path d="M720 247Q330 263 54 455M720 290Q320 280 147 490M720 333Q366 312 220 490" fill="none" stroke="#96c976" stroke-width="15"/>
+<path d="M0 300Q287 313 578 490H0" fill="#097465"/>
+<path d="M720 328Q447 318 227 490H720" fill="#03574f"/>
+<g id="tree"><path d="M90 303V130" stroke="#034843" stroke-width="9"/><ellipse cx="90" cy="150" rx="40" ry="83" fill="#07594e"/><path d="M90 250V114M90 203l-25-34M90 177l21-30" stroke="#034843" stroke-width="6" fill="none"/></g>
+<use href="#tree" transform="translate(90 130) scale(.65)"/><use href="#tree" transform="translate(577 91) scale(.49)"/>
+<g stroke="#26675d" fill="none" stroke-linecap="round" stroke-width="3"><path d="M231 55q11-1 17 9q5-10 17-9M278 39q9 0 13 6q5-7 13-6M305 78q9 0 13 6q5-7 13-6"/></g>
+<g fill="#ffeca8"><circle cx="54" cy="375" r="6"/><circle cx="79" cy="401" r="6"/><circle cx="123" cy="377" r="6"/><circle cx="597" cy="414" r="6"/><circle cx="626" cy="389" r="6"/><circle cx="649" cy="412" r="6"/></g></svg>

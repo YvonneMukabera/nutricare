@@ -1,0 +1,5 @@
+child_id,name,sex,age_months,weight_kg,height_cm,district
+CHECK-01,Aline Dusabe,Female,24,,86,Gasabo
+CHECK-02,Eric Uwayezu,Male,12,9,74,Unknown
+CHECK-03,Irene Tuyisenge,Female,59,17,105,Gicumbi
+CHECK-04,Arthur Mugabo,Male,60,18,106,Kayonza

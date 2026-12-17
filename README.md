@@ -1,6 +1,13 @@
 # NutriCare • classroom demo
 
-Double-click **Start NutriCare.cmd** in this folder, wait for Uvicorn to start, then open http://127.0.0.1:8011 in your browser. Keep the terminal open. If it is already running, just open the link.
+## Run the included model on Windows
+
+1. Install Python 3.14 and Node.js 24 with npm. Ensure both are on PATH.
+2. Select **Code > Download ZIP** on GitHub and extract the whole folder.
+3. Double-click **Lecturer demo.cmd**. The first run needs internet to install dependencies. It builds the interface and uses a separate local SQLite database, `lecturer.db`. No MySQL setup, survey CSV or retraining is required.
+4. Wait for Uvicorn to start, then open http://127.0.0.1:8011 in your browser. Keep the terminal open. Press Ctrl+C to stop.
+
+For the original MySQL installation, continue using **Start NutriCare.cmd**.
 
 | Account | Email | Demo password |
 |---|---|---|
@@ -55,7 +62,7 @@ $env:PYTHONPATH='.packages'
 python test_demo.py
 ```
 
-- Include the trusted nutricare_svm.joblib in a private copy or rebuild with `python train.py` using the CSV beside train.py. Restart the API after retraining. The original notebook and survey file are unchanged. Exported models may contain training vectors. Keep them private. Never load an untrusted Joblib file.
+- The app loads `nutricare_svm.joblib` directly. Review [the original training notebook](nutricare-svm-model%20%281%29.ipynb) without running it. Its Kaggle data path and saved outputs are from the original environment. Only retraining with `train.py` requires the original survey CSV, which is excluded. Only load trusted Joblib files.
 - The training script mirrors the supplied notebook, including partially observed labels. 1,588 records, 318 held out, C=10, gamma=0.1, F1=0.8769, ROC-AUC=0.9338, accuracy=0.8994 for SVC.predict. The app uses predict_proba with experimental cutoffs 0.4 and 0.7. With a 0.4 binary threshold the held-out recall was 0.9127. The categories describe model confidence for the current combined stunting/wasting label, not clinical severity or future risk. These held-out metrics describe the original survey model only. New scores use the mean of model probabilities across all 11 historical locations, so current addresses don't affect the score. Existing scores are unchanged. The new averaging rule has not been evaluated on the held-out set. Sex coding 1 male and 2 female is an unverified demo assumption.
 - Use fictional profiles only. Local demo passwords are for local testing only. Do not publish the app or share .local, database files, credentials or survey records. The local database can stay running when the API closes. Test_demo.py uses isolated temporary SQLite storage.
 - After UI edits run npm.cmd run build and refresh the browser. To stop the foreground API use Ctrl+C.

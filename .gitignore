@@ -18,6 +18,8 @@ __pycache__/
 *.sql
 *.pdf
 *.ipynb
+!/nutricare_svm.joblib
+!/nutricare-svm-model (1).ipynb
 .env.*
 NutriCare-Rwanda-1500/
 .vscode/*

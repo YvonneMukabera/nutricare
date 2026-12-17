@@ -180,6 +180,16 @@ def save_examples(db,rows,visits):
 with Session(engine) as db:
     if not db.scalar(select(User)):
         seed(db)
+    # Apply staff defaults on both new and existing installations.
+    for email, role, phone, district in (
+        ('admin@nutricare.test', 'Administrator', '+250793835394', 'Nyarugenge'),
+        ('worker@nutricare.test', 'Health worker', '+250725156108', 'Gicumbi'),
+    ):
+        staff = db.scalar(select(User).where(User.email == email, User.role == role))
+        if staff:
+            staff.district = district
+            if not db.scalar(select(User.id).where(User.phone == phone, User.id != staff.id)):
+                staff.phone = phone
     # Only the original, unchanged fictional profiles get sample locations.
     extra = 'Lina Uwera|Tom Mugabo|Ella Umutesi|Ben Gatera|Lise Keza|Mike Ntwari|Anne Kamanzi|Jules Muneza|Yvan Rukundo|Jeanne Ingabire|Jolie Isimbi|Emile Tuyisenge'.split('|')
     for c in db.scalars(select(Child).where(Child.district.is_(None),Child.id<=96)):

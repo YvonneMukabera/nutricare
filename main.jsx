@@ -114,6 +114,25 @@ function Login({reload,signup,mode}){
  <div className="authSwitch">{signup?'Already have an account?':'New to NutriCare?'} <button type="button" className="link" disabled={busy} onClick={()=>mode(!signup)}>{signup?'Sign in':'Create account'}</button></div>
  </form>
 }
+// Visits arrive newest first, with descending IDs for same-day entries.
+function previousVisits(visits){
+ const older=new Map(), byVisit=new Map()
+ for(let i=visits.length-1;i>=0;i--){
+   const v=visits[i]
+   byVisit.set(v.id,older.get(v.child))
+   older.set(v.child,v)
+ }
+ return byVisit
+}
+function riskChange(current,previous){
+ if(!previous)return 'First visit'
+ const now=band(current.score),before=band(previous.score)
+ if(now===before)return ['Low risk maintained','Still moderate risk','Still high risk'][now]
+ return (now<before?'Risk decreased':'Risk increased')+' from '+bands[before].toLowerCase()
+}
+function VisitRisk({visit,prior}){
+ return <span className="visitRisk"><Badge p={visit.score}/><small>{riskChange(visit,prior)}</small></span>
+}
 function Badge({p}){return <span className={'badge b'+band(p)}><i/>{bands[band(p)]} risk</span>}
 function Trend({rows,keys=['Assessments']}){
  return <ResponsiveContainer width="100%" height={224}><AreaChart data={rows} margin={{left:-24,right:16,top:15,bottom:0}}>
@@ -229,11 +248,11 @@ function FamilyHome({records,visits,add,view,assess}){
  return <>
  {children.length>4&&<input className="familySearch" placeholder="Search your children" aria-label="Search your children" value={q} onChange={e=>search(e.target.value)}/>}
  <div className="familyCards">{children.filter(c=>matches(c,q)).map(c=>{
- const latest=visits.find(v=>v.child===c.id)
+ const [latest,prior]=visits.filter(v=>v.child===c.id)
  return <section className="familyCard" key={c.id}>
  <div className="between wrap"><button className="person" onClick={()=>view(c)}><span className={'avatar a'+c.id%4}>{initials(c.name)}</span>
  <div>{c.name}<small>{ageLabel(c)}</small></div></button>
- {c.aged_out?<span className="ageStatus out">Aged out</span>:latest?<Badge p={latest.score}/>:null}</div>
+ {c.aged_out?<span className="ageStatus out">Aged out</span>:null}</div>
  {latest?<><p>Last visit · {fmt(latest.day)}</p><div className="familyMeasures">
  <div>Weight<strong>{latest.weight} kg</strong></div><div>Height<strong>{latest.height} cm</strong></div>
  </div></>:<p>{c.aged_out?'Under-five screening has ended.':'No visits yet. Add a first measurement to start tracking growth.'}</p>}
@@ -244,16 +263,17 @@ function FamilyHome({records,visits,add,view,assess}){
  </>
 }
 function FamilyHistory({visits,records,show}){
+ const prior=previousVisits(visits)
  return <section className="familyHistory"><h2>Visit history</h2>
  {!visits.length&&<p>No saved visits yet.</p>}
  {visits.map(v=><button key={v.id} onClick={()=>show(v)}>
  <div><b>{records.find(c=>c.id===v.child)?.name}</b><small>{fmt(v.day)} · {v.age} months</small></div>
- <span>{v.weight} kg · {v.height} cm</span><Badge p={v.score}/><ChevronRight/>
+ <span>{v.weight} kg · {v.height} cm</span><VisitRisk visit={v} prior={prior.get(v.id)}/><ChevronRight/>
  </button>)}</section>
 }
 function App(){
  const [home,showHome]=state(true)
- const [data,update]=state(),[page,go]=state(0),[drawer,menu]=state(false),[modal,open]=state(null),[query,search]=state(''),[filter,select]=state(''),[idx,jump]=state(0),[cid,focus]=state(null),[err,error]=state(''),[msg,notify]=state(''),[busy,lock]=state(false),[metric,choose]=state('Weight (kg)')
+ const [data,update]=state(),[page,go]=state(0),[drawer,menu]=state(false),[modal,open]=state(null),[query,search]=state(''),[filter,select]=state(''),[offset,jump]=state(0),[size,setSize]=state(10),[cid,focus]=state(null),[err,error]=state(''),[msg,notify]=state(''),[busy,lock]=state(false),[metric,choose]=state('Weight (kg)')
  async function reload(){update(await api('data'))}
  function nav(p,id=null){go(p);menu(false);search('');select('');jump(0);focus(id);open(null);window.scrollTo(0,0)}
  useEffect(()=>{const expire=()=>{update(null);nav(0)};window.addEventListener('expired',expire);return ()=>window.removeEventListener('expired',expire)},[])
@@ -295,20 +315,40 @@ function App(){
  }
  })
  }
- const rows=(page===4?users:profile?history:registry?cs:page===0?v.slice(0,5):v).filter(x=>{
+ const prior=previousVisits(v)
+ const rows=(page===4?[...users].sort((a,b)=>a.id-b.id):profile?history:registry?cs:page===0?v.slice(0,5):v).filter(x=>{
  const c=page===4||registry&&!profile?x:child(x.child)
  return (registry&&!profile?matches(c,query):[c.name,code(c.id),x.district,x.province,c.email,c.phone].join(' ').toLowerCase().includes(query.trim().toLowerCase()))&&
  (registry&&!profile?(page===5?x.aged_out:filter==='Archived'?x.archived:!x.archived&&(!!query.trim()||!x.aged_out)):!filter||bands[band(x.score)]===filter)})
  const directory=registry&&!profile
+ const pageCount=Math.max(1,Math.ceil(rows.length/size))
+ const idx=Math.min(offset,(pageCount-1)*size)
+ if(offset!==idx)jump(idx)
+ function turnPage(start){
+   jump(start)
+   const table=document.querySelector('.tablebox')
+   if(table?.getBoundingClientRect().top<0)table.scrollIntoView({block:'start'})
+ }
  const table=<section className="tablebox"><div className="between wrap">
  <h2>{page===0?'Recent assessments':profile?'Visit history':directory?(page===5?'Children aged 5 and over':'Child registry'):page===4?'Team members':'Assessment history'}</h2>
  {page===0?<button className="link" onClick={()=>nav(2)}>View all <ArrowRight/></button>:!profile&&<div className="flex gap-2 flex-wrap"><div className="search"><Search/><input placeholder={page===4?'Find a user':'Name, ID or location'} value={query} onChange={e=>{search(e.target.value);jump(0)}}/></div>{page!==4&&page!==5&&<select aria-label="Filter" value={filter} onChange={e=>{select(e.target.value);jump(0)}}><option value="">{directory?'Current':'All risks'}</option>{(directory?['Archived']:bands).map(b=><option key={b}>{b}</option>)}</select>}</div>}</div>
  {!directory&&page!==4&&<p className="ageKey">The badge shows current age eligibility. Each score reflects the visit date.</p>}<div className="overflow-x-auto"><table><thead><tr>{(directory?['Child','Age','Sex','District','Province','Last visit','Latest risk','']:page===4?['Name','Phone','Email','District','Role','Status','']:['Child','Age at visit','District','Province','Visit date','SVM score','Risk level','']).map(t=><th key={t}>{t}</th>)}</tr></thead>
- <tbody>{rows.slice(idx,idx+10).map(x=>{
+ <tbody>{rows.slice(idx,idx+size).map(x=>{
  if(page===4)return <tr key={x.id}><td>{x.name}</td><td>{x.phone||"—"}</td><td>{x.email||"—"}</td><td>{x.district||"—"}</td><td>{x.role}</td><td>{x.active?'Active':'Disabled'}</td><td>{me.id!==x.id&&<button className="link" onClick={()=>run(()=>change('users/'+x.id+'/toggle',{},'Account updated'))}>{x.active?'Disable':'Enable'}</button>}</td></tr>
  if(directory){let last=v.find(t=>t.child===x.id);return <tr key={x.id}><td>{person(x)}</td><td>{ageLabel(x)}<AgeStatus c={x}/></td><td>{sex(x.sex)}</td><td>{x.district||'Unrecorded'}</td><td>{x.province||'—'}</td><td>{last?fmt(last.day):'—'}</td><td>{last?<Badge p={last.score}/>:'—'}</td><td><button onClick={()=>nav(x.aged_out?5:1,x.id)} aria-label="View profile"><ChevronRight/></button></td></tr>}
- return <tr key={x.id}><td>{person(child(x.child))}<AgeStatus c={child(x.child)}/></td><td>{x.age} mo</td><td>{x.district||'Unrecorded'}</td><td>{x.province||'—'}</td><td>{fmt(x.day)}</td><td>{pct(x.score)}</td><td><Badge p={x.score}/></td><td><button aria-label="View assessment" onClick={()=>open({kind:'Assessment details',result:x})}><ChevronRight/></button></td></tr>
- })}</tbody></table></div>{!rows.length?<p className="p-8 text-center">No matching records.</p>:page!==0&&<div className="between footer"><p>{idx+1}–{Math.min(idx+10,rows.length)} of {rows.length}</p><div className="flex gap-2"><button aria-label="Previous" disabled={!idx} onClick={()=>jump(idx-10)}><ChevronLeft/></button><button aria-label="Next" disabled={idx+10>=rows.length} onClick={()=>jump(idx+10)}><ChevronRight/></button></div></div>}</section>
+ return <tr key={x.id}><td>{person(child(x.child))}<AgeStatus c={child(x.child)}/></td><td>{x.age} mo</td><td>{x.district||'Unrecorded'}</td><td>{x.province||'—'}</td><td>{fmt(x.day)}</td><td>{pct(x.score)}</td><td><VisitRisk visit={x} prior={prior.get(x.id)}/></td><td><button aria-label="View assessment" onClick={()=>open({kind:'Assessment details',result:x})}><ChevronRight/></button></td></tr>
+ })}</tbody></table></div>{!rows.length?<p className="p-8 text-center">No matching records.</p>:page!==0&&<div className="between footer flex-wrap gap-3">
+ <p aria-live="polite">{pageCount>1&&<>Showing {idx+1} to {Math.min(idx+size,rows.length)} of </>}{rows.length} {page===4?(rows.length===1?'team member':'team members'):directory?(rows.length===1?'child':'children'):(rows.length===1?'assessment':'assessments')}</p>
+ {pageCount===1&&<span className="ml-auto">Page 1 of 1</span>}
+ {rows.length>10&&<div className="flex flex-wrap items-center gap-2">
+ <label>Rows <select value={size} onChange={e=>{setSize(Number(e.target.value));turnPage(0)}}>{[10,25,50].map(n=><option key={n}>{n}</option>)}</select></label>
+ {pageCount>1&&<>
+ <button aria-label="Previous page" disabled={idx===0} onClick={()=>turnPage(idx-size)}><ChevronLeft/></button>
+ <label>Page <select value={idx/size+1} onChange={e=>turnPage((Number(e.target.value)-1)*size)}>{Array.from({length:pageCount},(_,i)=><option key={i}>{i+1}</option>)}</select> of {pageCount}</label>
+ <button aria-label="Next page" disabled={idx+size>=rows.length} onClick={()=>turnPage(idx+size)}><ChevronRight/></button>
+ </>}
+ </div>}
+ </div>}</section>
  const result=modal?.result
 
  return <div className="shell">{drawer&&<div className="shade" onClick={()=>menu(false)}/>}

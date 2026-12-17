@@ -9,12 +9,12 @@
 
 For the original MySQL installation, continue using **Start NutriCare.cmd**.
 
-| Account | Email | Demo password |
+| Account | Full name | Demo password |
 |---|---|---|
-| Administrator | admin@nutricare.test | NutriDemo26! |
-| Health worker | worker@nutricare.test | NutriDemo26! |
+| Administrator | Yvonne Mukabera | NutriDemo26! |
+| Health worker | Alice Ineza | NutriDemo26! |
 
-Choose Create account to register as a caregiver. Full name, Rwandan mobile number, district and a password of at least eight characters are required. Email is optional. Use either the phone number (07… or +2507…) or the registered email and password to sign in. Phone and email ownership are not verified. Use fictional details on this local installation.
+Choose Create account to register as a caregiver. Full name, Rwandan mobile number, district and a password of at least eight characters are required. Email is optional. Sign in with your full name or phone number (07… or +2507…), then your password. If your name matches multiple accounts, use your phone number or registered email. Staff can also use admin@nutricare.test or worker@nutricare.test. Phone and email ownership are not verified. Use fictional details on this local installation.
 
 Caregivers have individual registries, including CSV imports and reports. Staff share the original registry. Existing children have not been assigned to individual caregivers. Administrator accounts manage user access. Public registration always creates a caregiver.
 

@@ -6,7 +6,7 @@ import joblib, jwt, pandas as pd
 from fastapi import FastAPI, HTTPException, Depends, Response, Cookie
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
-from sqlalchemy import create_engine, Column, Integer, String, Float, Boolean, Date, ForeignKey, select
+from sqlalchemy import create_engine, Column, Integer, String, Float, Boolean, Date, ForeignKey, select, func
 from sqlalchemy.orm import Session, declarative_base
 from openpyxl import Workbook
 from typing import Literal
@@ -288,8 +288,16 @@ class Credentials(BaseModel):
 @app.post('/api/login')
 def login(form:Credentials,response:Response,db=Depends(session)):
     ident=(form.identifier or form.email).strip().lower()
-    lookup=User.email==ident if '@' in ident else User.phone==mobile(ident)
-    u=db.scalar(select(User).where(lookup))
+    if '@' in ident:
+        lookup=User.email==ident
+    elif re.fullmatch(r'[+0-9 ()-]+',ident):
+        lookup=User.phone==mobile(ident)
+    else:
+        lookup=func.lower(User.name)==' '.join(ident.split())
+    matches=db.scalars(select(User).where(lookup).limit(2)).all()
+    if len(matches)>1:
+        raise HTTPException(401,'This name matches multiple accounts. Use your phone number or email.')
+    u=matches[0] if matches else None
     if not u or not u.active or not hmac.compare_digest(hashed(form.password,u.password.split(':')[0]),u.password):
         raise HTTPException(401,'Incorrect sign-in details or disabled account.')
     return signed_in(u,response)

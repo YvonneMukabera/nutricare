@@ -34,6 +34,10 @@ with tempfile.TemporaryDirectory() as temp:
         assert post('save',**reading).is_success
         post('logout')
         assert client.get('/api/data').status_code==401
+        assert post('login',identifier='Test Parent',password='WrongPassword').status_code==401
+        assert post('login',identifier='  test   PARENT ',password=profile['password']).is_success
+        assert len(data()['visits'])==1
+        post('logout')
         assert post('login',identifier='+250780000001',password=profile['password']).is_success
         assert len(data()['visits'])==1
         post('logout')
@@ -45,6 +49,10 @@ with tempfile.TemporaryDirectory() as temp:
         csv='child_id,name,sex,age_months,weight_kg,height_cm,district\nNC-{}'.format(child['id'])+',Test Child,Female,24,11,83,Gasabo'
         response=client.post('/api/batch/assess?filename=sample.csv',content=csv,headers={'content-type':'text/csv'})
         assert 'Unknown NutriCare ID' in response.text
+        check_empty()
+        post('logout')
+        assert post('login',identifier='Test Parent',password=profile['password']).status_code==401
+        assert post('login',identifier='0780000002',password=profile['password']).is_success
         check_empty()
         post('logout')
         assert register(**{**profile,'phone':'0780000003','email':'example@nutricare.test'}).is_success

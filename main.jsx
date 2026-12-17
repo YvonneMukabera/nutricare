@@ -107,8 +107,8 @@ function Login({reload,signup,mode}){
  }
  return <form className="accountForm" onSubmit={submit}>
  <h2>{signup?'Create account':'Welcome back'}</h2>
- <p>{signup?'Sign up to track your child’s growth and review past assessments.':'Sign in with your phone number or email.'}</p>
- {signup?<><AccountFields districts={districts}/><Relationship/></>:<label>Phone number or email<input name="identifier" autoComplete="username" placeholder="Phone number or email" maxLength={120} required/></label>}
+ <p>{signup?'Sign up to track your child’s growth and review past assessments.':'Enter your full name or phone number to sign in.'}</p>
+ {signup?<><AccountFields districts={districts}/><Relationship/></>:<label>Full name or phone number<input name="identifier" autoComplete="username" placeholder="Full name or phone number" maxLength={120} required/></label>}
  <label>Password<div className="relative"><input type={show?'text':'password'} name="password" autoComplete={signup?'new-password':'current-password'} minLength={8} maxLength={128} placeholder={signup?'At least 8 characters':'Your password'} required/><button type="button" className="eye" aria-label="Show or hide password" onClick={()=>toggle(!show)}>{show?<EyeOff/>:<Eye/>}</button></div></label>
  {err&&<p role="alert">{err}</p>}<button className="primary w-full mt-6" disabled={busy||signup&&!districts.length}>{busy?'Please wait…':signup?'Create account':'Sign in'} <ArrowRight/></button>
  <div className="authSwitch">{signup?'Already have an account?':'New to NutriCare?'} <button type="button" className="link" disabled={busy} onClick={()=>mode(!signup)}>{signup?'Sign in':'Create account'}</button></div>

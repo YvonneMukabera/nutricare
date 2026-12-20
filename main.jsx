@@ -271,15 +271,44 @@ function FamilyHistory({visits,records,show}){
  <span>{v.weight} kg · {v.height} cm</span><VisitRisk visit={v} prior={prior.get(v.id)}/><ChevronRight/>
  </button>)}</section>
 }
+function restoredView({me,children},saved){
+ if(!saved||saved.uid!==me.id||saved.role!==me.role)return null
+ const {page,cid}=saved
+ if(!Number.isInteger(page)||!pages[page]||(page===4&&me.role!=='Administrator'))return null
+ if(cid!=null&&(![1,5].includes(page)||!children.some(c=>c.id===cid)))return null
+ if(me.role==='Caregiver'&&cid==null&&![0,2].includes(page))return null
+ return saved
+}
 function App(){
- const [home,showHome]=state(true)
+ const [checking,check]=state(true)
  const [data,update]=state(),[page,go]=state(0),[drawer,menu]=state(false),[modal,open]=state(null),[query,search]=state(''),[filter,select]=state(''),[offset,jump]=state(0),[size,setSize]=state(10),[cid,focus]=state(null),[err,error]=state(''),[msg,notify]=state(''),[busy,lock]=state(false),[metric,choose]=state('Weight (kg)')
  async function reload(){update(await api('data'))}
  function nav(p,id=null){go(p);menu(false);search('');select('');jump(0);focus(id);open(null);window.scrollTo(0,0)}
- useEffect(()=>{const expire=()=>{update(null);nav(0)};window.addEventListener('expired',expire);return ()=>window.removeEventListener('expired',expire)},[])
+ function leave(){
+   window.history.replaceState(null,'')
+   update(null);nav(0);setSize(10)
+ }
+ useEffect(()=>{
+   let active=true
+   window.addEventListener('expired',leave)
+   api('data').then(fresh=>{
+     if(!active)return
+     const view=restoredView(fresh,window.history.state)
+     if(view){
+       go(view.page);focus(view.cid);search(view.query);select(view.filter)
+       jump(view.offset);setSize(view.size);choose(view.metric)
+     }
+     update(fresh)
+   }).catch(()=>{if(active)update(null)}).finally(()=>{if(active)check(false)})
+   return ()=>{active=false;window.removeEventListener('expired',leave)}
+ },[])
+ useEffect(()=>{
+   if(data)window.history.replaceState({uid:data.me.id,role:data.me.role,page,cid,query,filter,offset,size,metric},'')
+ },[data,page,cid,query,filter,offset,size,metric])
  useEffect(()=>{if(msg){const t=setTimeout(()=>notify(''),3000);return ()=>clearTimeout(t)}},[msg])
  useEffect(()=>{error('');const esc=e=>{if(e.key==='Escape'&&!busy){open(null);menu(false)}};window.addEventListener('keydown',esc);return ()=>window.removeEventListener('keydown',esc)},[modal])
- if(home||!data)return <Landing enter={async()=>{await reload();nav(0);showHome(false)}}/>
+ if(checking)return <p role="status" className="p-8 text-center">Loading NutriCare…</p>
+ if(!data)return <Landing enter={async()=>{await reload();nav(0)}}/>
  const {me,users,visits:v,children:cs,districts}=data
  const family=me.role==='Caregiver'
  const familyHome=family&&page===0
@@ -335,7 +364,7 @@ function App(){
  {!directory&&page!==4&&<p className="ageKey">The badge shows current age eligibility. Each score reflects the visit date.</p>}<div className="overflow-x-auto"><table><thead><tr>{(directory?['Child','Age','Sex','District','Province','Last visit','Latest risk','']:page===4?['Name','Phone','Email','District','Role','Status','']:['Child','Age at visit','District','Province','Visit date','SVM score','Risk level','']).map(t=><th key={t}>{t}</th>)}</tr></thead>
  <tbody>{rows.slice(idx,idx+size).map(x=>{
  if(page===4)return <tr key={x.id}><td>{x.name}</td><td>{x.phone||"—"}</td><td>{x.email||"—"}</td><td>{x.district||"—"}</td><td>{x.role}</td><td>{x.active?'Active':'Disabled'}</td><td>{me.id!==x.id&&<button className="link" onClick={()=>run(()=>change('users/'+x.id+'/toggle',{},'Account updated'))}>{x.active?'Disable':'Enable'}</button>}</td></tr>
- if(directory){let last=v.find(t=>t.child===x.id);return <tr key={x.id}><td>{person(x)}</td><td>{ageLabel(x)}<AgeStatus c={x}/></td><td>{sex(x.sex)}</td><td>{x.district||'Unrecorded'}</td><td>{x.province||'—'}</td><td>{last?fmt(last.day):'—'}</td><td>{last?<Badge p={last.score}/>:'—'}</td><td><button onClick={()=>nav(x.aged_out?5:1,x.id)} aria-label="View profile"><ChevronRight/></button></td></tr>}
+ if(directory){let last=v.find(t=>t.child===x.id);return <tr key={x.id}><td>{person(x)}</td><td>{ageLabel(x)}<AgeStatus c={x}/></td><td>{sex(x.sex)}</td><td>{x.district||'Unrecorded'}</td><td>{x.province||'—'}</td><td>{last?fmt(last.day):<>No saved visits{x.recorded_on&&<small className="block">Age recorded {fmt(x.recorded_on)}</small>}</>}</td><td>{last?<VisitRisk visit={last} prior={prior.get(last.id)}/>:x.aged_out?'Not assessed (60+ months)':'Not assessed'}</td><td><button onClick={()=>nav(x.aged_out?5:1,x.id)} aria-label="View profile"><ChevronRight/></button></td></tr>}
  return <tr key={x.id}><td>{person(child(x.child))}<AgeStatus c={child(x.child)}/></td><td>{x.age} mo</td><td>{x.district||'Unrecorded'}</td><td>{x.province||'—'}</td><td>{fmt(x.day)}</td><td>{pct(x.score)}</td><td><VisitRisk visit={x} prior={prior.get(x.id)}/></td><td><button aria-label="View assessment" onClick={()=>open({kind:'Assessment details',result:x})}><ChevronRight/></button></td></tr>
  })}</tbody></table></div>{!rows.length?<p className="p-8 text-center">No matching records.</p>:page!==0&&<div className="between footer flex-wrap gap-3">
  <p aria-live="polite">{pageCount>1&&<>Showing {idx+1} to {Math.min(idx+size,rows.length)} of </>}{rows.length} {page===4?(rows.length===1?'team member':'team members'):directory?(rows.length===1?'child':'children'):(rows.length===1?'assessment':'assessments')}</p>
@@ -352,10 +381,10 @@ function App(){
  const result=modal?.result
 
  return <div className="shell">{drawer&&<div className="shade" onClick={()=>menu(false)}/>}
- <aside className={drawer?'shown':''}><button aria-label="NutriCare home" onClick={()=>{nav(0);showHome(true)}}><Logo/></button><p className="eyebrow">WORKSPACE</p>
+ <aside className={drawer?'shown':''}><Logo/><p className="eyebrow">WORKSPACE</p>
  {pages.map((p,i)=>{let Icon=icons[i];return (family&&![0,2].includes(i))||(i===4&&!admin)?null:<button key={p} className={'nav '+((family&&profile?0:page)===i?'selected':'')} onClick={()=>nav(i)}><Icon/>{pageName(i)}</button>})}
  <div className="spacer"/>
- <button className="nav" onClick={()=>run(async()=>{await api('logout',{});nav(0);showHome(true);update(null)})}><LogOut/>Sign out</button></aside>
+ <button className="nav" onClick={()=>run(async()=>{await api('logout',{});leave()})}><LogOut/>Sign out</button></aside>
  <main><header><button className="hamburger" aria-label="Menu" onClick={()=>menu(true)}><Menu/></button><div className="crumb">Workspace <ChevronRight/> <b>{pageName(page)}</b></div>
  <div className="spacer"/><div className="date"><CalendarDays/>{new Date().toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric'})}</div>
  <div className="person"><span className="avatar">{initials(me.name)}</span><div>{me.name}<small>{me.relationship||me.role}</small></div></div></header>
